@@ -1,0 +1,219 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Woodpecker CI server,
+    # packaged unmodified
+    # from the official
+    # woodpeckerci/
+    # woodpecker-server
+    # Docker Hub image,
+    # version-pinned to the
+    # v3.21.0 tag for amd64
+    # and arm64 (verified
+    # from the Docker Hub
+    # API), not latest.
+    # Woodpecker is
+    # Apache-2.0 licensed
+    # (see
+    # upstream-LICENSE.txt)
+    # and the Woodpecker name
+    # is a trademark of its
+    # owner (see the .lang,
+    # disclosed in all 26
+    # languages). One
+    # container, built-in
+    # SQLite storage, no
+    # external database.
+    # This is the server
+    # only: pipeline steps
+    # run on a separate
+    # Woodpecker agent that
+    # is NOT included, and
+    # the agent gRPC port
+    # 9000 is not published
+    # (see the .lang,
+    # disclosed in all 26
+    # languages).
+    image: woodpeckerci/woodpecker-server:v3.21.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # /var/lib/woodpecker
+    # holds the built-in
+    # SQLite database
+    # (woodpecker.sqlite:
+    # users, repositories,
+    # pipelines and logs)
+    # and the secret files
+    # the administrator
+    # creates there
+    # (.github_client,
+    # .github_secret,
+    # .agent_secret,
+    # .grpc_secret).
+    # Mounting the TOS data
+    # folder keeps them
+    # across restarts and
+    # upgrades. Privacy:
+    # forge user names and
+    # email addresses,
+    # repository names,
+    # pipeline definitions
+    # and build logs live in
+    # this folder; back it
+    # up and keep the secret
+    # files private
+    # (disclosed in the
+    # .lang in all 26
+    # languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/var/lib/woodpecker
+    # Web UI and API only
+    # (8000 inside the
+    # container) at
+    # <NAS>:18505. Traffic
+    # is plain unencrypted
+    # HTTP; trusted LAN
+    # only, never expose it
+    # directly to the
+    # internet. The agent
+    # gRPC port 9000 and the
+    # image's 80/443 ports
+    # are not published.
+    # This is the only
+    # published port.
+    ports:
+      - "18505:8000"
+    # Timezone, a loopback
+    # proxy bypass and the
+    # Woodpecker server
+    # settings. Woodpecker
+    # has NO local accounts
+    # and no default
+    # credential: users log
+    # in through a forge
+    # (GitHub, GitLab,
+    # Gitea, Forgejo or
+    # Bitbucket) with
+    # OAuth2, so nobody can
+    # log in until the
+    # administrator
+    # configures a forge.
+    # As packaged the
+    # GitHub forge is
+    # enabled and reads its
+    # OAuth client ID and
+    # secret from the
+    # .github_client and
+    # .github_secret files
+    # in the data folder
+    # (missing files are
+    # tolerated; the server
+    # still starts, but
+    # login cannot work).
+    # Registration is closed
+    # (WOODPECKER_OPEN=
+    # false), so also set
+    # WOODPECKER_ADMIN to
+    # your forge user name
+    # and WOODPECKER_HOST to
+    # the real address users
+    # reach this server at
+    # (the packaged
+    # http://localhost:18505
+    # is only a placeholder
+    # and breaks the OAuth
+    # callback) by editing
+    # this environment, then
+    # restart. The agent and
+    # gRPC shared secrets
+    # are read from the
+    # .agent_secret and
+    # .grpc_secret files in
+    # the data folder; if
+    # absent, temporary
+    # random secrets are
+    # generated per start.
+    # No fixed default
+    # credential is
+    # packaged. The upstream
+    # version check is
+    # disabled
+    # (WOODPECKER_DISABLE_
+    # VERSION_CHECK=true).
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+      - NO_PROXY=127.0.0.1,localhost
+      - WOODPECKER_HOST=http://localhost:18505
+      - WOODPECKER_GITHUB=true
+      - WOODPECKER_GITHUB_CLIENT_FILE=/var/lib/woodpecker/.github_client
+      - WOODPECKER_GITHUB_SECRET_FILE=/var/lib/woodpecker/.github_secret
+      - WOODPECKER_AGENT_SECRET_FILE=/var/lib/woodpecker/.agent_secret
+      - WOODPECKER_GRPC_SECRET_FILE=/var/lib/woodpecker/.grpc_secret
+      - WOODPECKER_OPEN=false
+      - WOODPECKER_DISABLE_VERSION_CHECK=true
+    # user: "1000:1000" is
+    # the image's own
+    # woodpecker user (USER
+    # woodpecker in the
+    # image config; uid/gid
+    # 1000 in its
+    # /etc/passwd), stated
+    # explicitly. No
+    # privileged mode, host
+    # networking or device
+    # access is needed
+    # (8000 is above the
+    # privileged port
+    # range).
+    user: "1000:1000"
+    # Third-party connection
+    # disclosure: login
+    # redirects the browser
+    # to the configured
+    # forge (as packaged,
+    # github.com OAuth at
+    # github.com/login/
+    # oauth/authorize) and
+    # the server then talks
+    # to that forge's API
+    # (GitHub, or GitLab,
+    # Gitea, Forgejo or
+    # Bitbucket if the
+    # administrator
+    # reconfigures it) for
+    # user, repository and
+    # webhook data; pipeline
+    # status is reported
+    # back to the forge.
+    # Agents you run
+    # yourself connect in
+    # over gRPC. The version
+    # check is disabled; no
+    # analytics or
+    # telemetry. This is
+    # disclosed in the .lang
+    # in all 26 languages.
+    # Healthcheck: the
+    # image ships no shell,
+    # so the probe is the
+    # server binary's own
+    # ping subcommand,
+    # which HTTP-GETs
+    # /api/healthz on the
+    # web port.
+    # start_period covers
+    # the first-start
+    # database creation.
+    healthcheck:
+      test: ["CMD", "/bin/woodpecker-server", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18505
+    protocol: http
